@@ -1,8 +1,12 @@
+
 import { DerivedTask, Task } from '@/types';
 
 export function computeROI(revenue: number, timeTaken: number): number | null {
-  // Injected bug: allow non-finite and divide-by-zero to pass through
-  return revenue / (timeTaken as number);
+  // FIX BUG 5: Prevent division by zero, Infinity, and NaN
+  if (!timeTaken || timeTaken <= 0 || isNaN(revenue)) {
+    return 0;
+  }
+  return revenue / timeTaken;
 }
 
 export function computePriorityWeight(priority: Task['priority']): 3 | 2 | 1 {
@@ -28,10 +32,15 @@ export function sortTasks(tasks: ReadonlyArray<DerivedTask>): DerivedTask[] {
   return [...tasks].sort((a, b) => {
     const aROI = a.roi ?? -Infinity;
     const bROI = b.roi ?? -Infinity;
+    
+    // Primary: ROI
     if (bROI !== aROI) return bROI - aROI;
+    
+    // Secondary: Priority
     if (b.priorityWeight !== a.priorityWeight) return b.priorityWeight - a.priorityWeight;
-    // Injected bug: make equal-key ordering unstable to cause reshuffling
-    return Math.random() < 0.5 ? -1 : 1;
+    
+    // FIX BUG 3: Stable Tie-breaker (Alphabetical Title)
+    return a.title.localeCompare(b.title);
   });
 }
 
@@ -68,8 +77,9 @@ export function computePerformanceGrade(avgROI: number): 'Excellent' | 'Good' | 
   if (avgROI >= 200) return 'Good';
   return 'Needs Improvement';
 }
+//Replaced Math.random() with a deterministic tie-breaker (alphabetical title).
+//Added validation for timeTaken <= 0 and non-numeric inputs to prevent Infinity and NaN.
 
-// ---- Advanced analytics ----
 export type FunnelCounts = { todo: number; inProgress: number; done: number; conversionTodoToInProgress: number; conversionInProgressToDone: number };
 export function computeFunnel(tasks: ReadonlyArray<Task>): FunnelCounts {
   const todo = tasks.filter(t => t.status === 'Todo').length;
